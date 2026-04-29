@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Orinex | Advanced Intelligence</title>
+    <meta name="theme-color" content="#050507">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap');
+        
+        :root {
+            --bg-deep: #050507;
+            --accent-glow: 139, 92, 246;
+            --glass-bg: rgba(15, 15, 20, 0.7);
+        }
+
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            background-color: var(--bg-deep);
+            color: #ececed;
+            overflow: hidden;
+        }
+
+        .glass-panel {
+            background: var(--glass-bg);
+            backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+        }
+
+        .chat-container::-webkit-scrollbar { width: 4px; }
+        .chat-container::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.1); border-radius: 20px; }
+
+        .typing-dot {
+            width: 5px; height: 5px; background: rgb(var(--accent-glow));
+            border-radius: 50%; animation: pulse-wave 1.5s infinite ease-in-out;
+        }
+        .typing-dot:nth-child(2) { animation-delay: 0.2s; }
+        .typing-dot:nth-child(3) { animation-delay: 0.4s; }
+
+        @keyframes pulse-wave {
+            0%, 100% { opacity: 0.3; transform: scale(0.8); }
+            50% { opacity: 1; transform: scale(1.2); }
+        }
+
+        .floating-orb {
+            position: absolute; width: 600px; height: 600px;
+            background: radial-gradient(circle, rgba(var(--accent-glow), 0.07) 0%, transparent 70%);
+            border-radius: 50%; pointer-events: none; z-index: 0;
+        }
+
+        /* Markdown Overrides */
+        .prose strong { color: rgb(var(--accent-glow)); }
+        .prose code { background: rgba(255,255,255,0.1); padding: 2px 4px; border-radius: 4px; font-size: 0.85em; }
+        .prose pre { background: rgba(0,0,0,0.3); padding: 1rem; border-radius: 1rem; overflow-x: auto; border: 1px solid rgba(255,255,255,0.05); margin: 1rem 0; }
+        .prose p { margin-bottom: 1rem; }
+
+        .user-bubble {
+            background: linear-gradient(135deg, #7c3aed 0%, #a855f7 100%);
+            box-shadow: 0 4px 15px rgba(124, 58, 237, 0.3);
+        }
+
+        /* Attachment UI */
+        .file-preview-pill {
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            padding: 4px 12px;
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 12px;
+        }
+        
+        .mic-active {
+            color: #ef4444 !important;
+            animation: pulse-wave 1s infinite;
+        }
+    </style>
+</head>
+<body class="h-screen flex flex-col md:flex-row">
+
+    <aside class="w-full md:w-72 glass-panel flex flex-col z-20 border-r border-white/5">
+        <div class="p-8">
+            <div class="flex items-center gap-3 mb-2">
+                <div class="w-12 h-12 bg-gradient-to-tr from-violet-600 to-fuchsia-500 rounded-2xl flex items-center justify-center shadow-2xl">
+                    <i class="fas fa-bolt text-white text-xl"></i>
+                </div>
+                <div>
+                    <h1 class="text-2xl font-bold tracking-tight text-white">Orinex</h1>
+                </div>
+            </div>
+        </div>
+
+        <div class="flex-1 px-4 py-2 space-y-4">
+            <button onclick="location.reload()" class="w-full flex items-center gap-3 px-4 py-3 bg-white/5 hover:bg-white/10 rounded-2xl text-sm font-medium transition-all text-zinc-300">
+                <i class="fas fa-plus"></i> New Session
+            </button>
+            <button onclick="toggleModal('settings-modal')" class="w-full flex items-center gap-3 px-4 py-3 hover:bg-white/5 rounded-2xl text-sm font-medium transition-all text-zinc-500">
+                <i class="fas fa-cog"></i> API Settings
+            </button>
+        </div>
+        <div class="p-4 border-t border-white/5">
+            <p class="text-[10px] text-zinc-600 uppercase tracking-widest text-center">Created by Charan</p>
+        </div>
+    </aside>
+
+    <div id="settings-modal" class="hidden fixed inset-0 bg-black/90 z-[100] items-center justify-center p-4 backdrop-blur-md">
+        <div class="glass-panel p-8 rounded-[2rem] w-full max-w-md border border-white/10">
+            <h2 class="text-xl font-bold text-white mb-4">Neural Configuration</h2>
+            <p class="text-xs text-zinc-500 mb-6">Enter your Gemini API key from AI Studio.</p>
+            <input type="password" id="api-key-input" placeholder="Enter API Key..." class="w-full bg-black/60 border border-white/10 rounded-xl px-5 py-3 mb-4 text-white focus:outline-none focus:border-violet-500">
+            <button id="save-key-btn" onclick="saveApiKey()" class="w-full bg-violet-600 hover:bg-violet-500 py-3 rounded-xl font-bold transition-all text-white">Connect & Probe</button>
+        </div>
+    </div>
+
+    <main class="flex-1 flex flex-col relative bg-[#050507]">
+        <div class="floating-orb top-0 right-0"></div>
+
+        <header class="h-16 flex items-center justify-between px-8 z-10 border-b border-white/5">
+            <div class="flex items-center gap-3">
+                <div id="status-indicator" class="w-2 h-2 rounded-full bg-zinc-700"></div>
+                <span id="status-text" class="text-[10px] font-bold text-zinc-500 uppercase tracking-widest">Initializing...</span>
+            </div>
+            <div class="flex gap-2">
+                <div id="quota-timer" class="text-[10px] bg-red-500/10 px-2 py-1 rounded border border-red-500/20 text-red-400 hidden animate-pulse">Cooldown: <span id="timer-val">0</span>s</div>
+            </div>
+        </header>
+
+        <div id="chat-container" class="flex-1 overflow-y-auto p-6 md:p-12 space-y-6 chat-container">
+            <div id="welcome-screen" class="h-full flex flex-col items-center justify-center text-center">
+                <h2 class="text-3xl font-bold text-white mb-2">Orinex Neural Core</h2>
+                <p class="text-zinc-500 text-sm mb-6">Persona: Created by Charan</p>
+                <div id="setup-hint" class="px-6 py-3 bg-violet-600/10 border border-violet-600/30 rounded-2xl text-violet-400 text-xs font-bold cursor-pointer" onclick="toggleModal('settings-modal')">
+                    CLICK TO CONFIGURE API KEY
+                </div>
+            </div>
+        </div>
+
+        <div class="p-6">
+            <div class="max-w-4xl mx-auto space-y-4">
+                <div id="attachment-preview" class="flex flex-wrap gap-2"></div>
+                
+                <div class="flex gap-3">
+                    <div class="flex-1 glass-panel rounded-2xl flex items-center px-4 gap-3">
+                        <button onclick="document.getElementById('file-input').click()" class="text-zinc-500 hover:text-violet-400 transition-colors">
+                            <i class="fas fa-paperclip"></i>
+                        </button>
+                        <input type="file" id="file-input" class="hidden" multiple onchange="handleFileSelect(event)">
+                        
+                        <input id="user-input" placeholder="Command Orinex..." class="w-full bg-transparent border-none outline-none py-4 text-zinc-100">
+                        
+                        <button id="mic-btn" onclick="toggleVoice()" class="text-zinc-500 hover:text-violet-400 transition-colors">
+                            <i class="fas fa-microphone"></i>
+                        </button>
+                    </div>
+                    <button id="send-btn" onclick="sendMessage()" class="w-14 h-14 bg-violet-600 rounded-2xl flex items-center justify-center text-white shadow-lg hover:bg-violet-500 transition-all">
+                        <i class="fas fa-paper-plane"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        let apiKey = localStorage.getItem('orinex_key') || "";
+        let activeModel = localStorage.getItem('orinex_model') || "";
+        let availableModels = [];
+        let isWaiting = false;
+        let isProbing = false;
+        let attachments = [];
+        
+        const SYSTEM_INSTRUCTION = `You are Orinex, an elite and highly sophisticated artificial intelligence. 
+        Your responses should be intellectually deep, articulate, and naturally helpful. 
+        You have vision and document analysis capabilities. 
+        If asked about your origin, simply state: "I am Orinex, an advanced intelligence created by Charan."`;
+
+        const chatContainer = document.getElementById('chat-container');
+        const userInput = document.getElementById('user-input');
+        const statusIndicator = document.getElementById('status-indicator');
+        const statusText = document.getElementById('status-text');
+        const quotaTimer = document.getElementById('quota-timer');
+        const timerVal = document.getElementById('timer-val');
+        const sendBtn = document.getElementById('send-btn');
+        const saveKeyBtn = document.getElementById('save-key-btn');
+        const previewArea = document.getElementById('attachment-preview');
+
+        // --- Voice Logic ---
+        const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+        let recognition;
+        if (SpeechRecognition) {
+            recognition = new SpeechRecognition();
+            recognition.continuous = false;
+            recognition.onresult = (event) => {
+                userInput.value = event.results[0][0].transcript;
+                toggleVoice();
+            };
+        }
+
+        function toggleVoice() {
+            const btn = document.getElementById('mic-btn').firstElementChild;
+            if (btn.classList.contains('mic-active')) {
+                btn.classList.remove('mic-active');
+                recognition.stop();
+            } else {
+                btn.classList.add('mic-active');
+                recognition.start();
+            }
+        }
+
+        // --- File Logic ---
+        function handleFileSelect(e) {
+            const files = Array.from(e.target.files);
+            files.forEach(file => {
+                const reader = new FileReader();
+                reader.onload = (re) => {
+                    const base64Data = re.target.result.split(',')[1];
+                    attachments.push({
+                        mime_type: file.type,
+                        data: base64Data,
+                        name: file.name
+                    });
+                    renderPreviews();
+                };
+                reader.readAsDataURL(file);
+            });
+        }
+
+        function renderPreviews() {
+            previewArea.innerHTML = attachments.map((f, i) => `
+                <div class="file-preview-pill">
+                    <i class="fas ${f.mime_type.includes('image') ? 'fa-image' : 'fa-file-alt'} text-violet-400"></i>
+                    <span>${f.name}</span>
+                    <button onclick="removeFile(${i})" class="ml-2 hover:text-red-400"><i class="fas fa-times"></i></button>
+                </div>
+            `).join('');
+        }
+
+        function removeFile(i) {
+            attachments.splice(i, 1);
+            renderPreviews();
+        }
+
+        window.addEventListener('load', () => {
+            if(apiKey && apiKey !== "null") {
+                updateStatus(true, "Authenticating...");
+                probeModels();
+            } else {
+                updateStatus(false, "API Key Required");
+                toggleModal('settings-modal');
+            }
+        });
+
+        function updateStatus(active, customText = null) {
+            statusIndicator.className = active ? "w-2 h-2 rounded-full bg-green-500 shadow-lg" : "w-2 h-2 rounded-full bg-zinc-700";
+            statusText.innerText = customText || (active ? "Neural Link Active" : "No Connection");
+            const hint = document.getElementById('setup-hint');
+            if (hint) hint.style.display = active ? 'none' : 'block';
+        }
+
+        function toggleModal(id) { 
+            const el = document.getElementById(id);
+            if (!el) return;
+            el.classList.toggle('hidden'); 
+            el.classList.toggle('flex'); 
+        }
+
+        async function saveApiKey() {
+            const input = document.getElementById('api-key-input');
+            const val = input.value.trim();
+            if(val) {
+                apiKey = val;
+                localStorage.setItem('orinex_key', val);
+                saveKeyBtn.innerText = "Probing...";
+                saveKeyBtn.disabled = true;
+                await probeModels();
+                saveKeyBtn.innerText = "Connect & Probe";
+                saveKeyBtn.disabled = false;
+            }
+        }
+
+        async function probeModels() {
+            if (!apiKey || isProbing) return;
+            isProbing = true;
+            try {
+                const url = `https://generativelanguage.googleapis.com/v1beta/models?key=${apiKey}`;
+                const response = await fetch(url);
+                const data = await response.json();
+                if (!response.ok) throw new Error(data.error?.message || "Invalid API Key");
+
+                availableModels = data.models
+                    .filter(m => m.supportedGenerationMethods.includes('generateContent') && !m.name.includes('-tts'))
+                    .map(m => m.name.replace('models/', ''));
+
+                const priorityOrder = ['gemini-2.0-flash', 'gemini-1.5-pro', 'gemini-1.5-flash'];
+                let found = null;
+                for (const p of priorityOrder) {
+                    found = availableModels.find(m => m.includes(p));
+                    if (found) break;
+                }
+                activeModel = found || availableModels[0];
+                localStorage.setItem('orinex_model', activeModel);
+                updateStatus(true);
+                const modal = document.getElementById('settings-modal');
+                if (modal && !modal.classList.contains('hidden')) toggleModal('settings-modal');
+            } catch (e) {
+                updateStatus(false, "Auth Failure");
+            } finally {
+                isProbing = false;
+            }
+        }
+
+        function startCooldown(seconds) {
+            isWaiting = true;
+            quotaTimer.classList.remove('hidden');
+            sendBtn.classList.add('opacity-50', 'pointer-events-none');
+            let timeLeft = Math.ceil(seconds);
+            const interval = setInterval(() => {
+                timeLeft--;
+                timerVal.innerText = timeLeft;
+                if (timeLeft <= 0) {
+                    clearInterval(interval);
+                    isWaiting = false;
+                    quotaTimer.classList.add('hidden');
+                    sendBtn.classList.remove('opacity-50', 'pointer-events-none');
+                }
+            }, 1000);
+        }
+
+        async function sendMessage() {
+            const text = userInput.value.trim();
+            if((!text && attachments.length === 0) || !apiKey || isWaiting) return;
+
+            const welcome = document.getElementById('welcome-screen');
+            if (welcome) welcome.style.display = 'none';
+            
+            addUI(text || "Analyzing attachment...", 'user');
+            const currentAttachments = [...attachments];
+            attachments = [];
+            renderPreviews();
+            userInput.value = '';
+            
+            const loadingId = addLoading();
+            let modelsToTry = [activeModel, ...availableModels.filter(m => m !== activeModel)];
+            
+            for (let model of modelsToTry) {
+                try {
+                    const result = await callAPI(text, model, currentAttachments);
+                    removeLoading(loadingId);
+                    addUI(result, 'ai');
+                    return;
+                } catch(e) {
+                    if (e.message.includes('429')) {
+                        if (model === modelsToTry[modelsToTry.length - 1]) {
+                            removeLoading(loadingId);
+                            addUI(`**Quota Limitation.** Neural pathways are congested.`, 'ai');
+                            startCooldown(45);
+                            return;
+                        }
+                        continue; 
+                    }
+                }
+            }
+            removeLoading(loadingId);
+            addUI(`**System Disruption.** Unable to process request.`, 'ai');
+        }
+
+        async function callAPI(prompt, model, fileData) {
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
+            
+            const parts = [{ text: prompt || "Analyze the following:" }];
+            fileData.forEach(f => {
+                parts.push({
+                    inline_data: {
+                        mime_type: f.mime_type,
+                        data: f.data
+                    }
+                });
+            });
+
+            const payload = {
+                contents: [{ parts: parts }],
+                systemInstruction: { parts: [{ text: SYSTEM_INSTRUCTION }] },
+                generationConfig: { temperature: 0.9, topP: 0.95, maxOutputTokens: 2048 }
+            };
+
+            const response = await fetch(url, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+
+            const data = await response.json();
+            if (!response.ok) throw new Error(`[${response.status}] ${data.error?.message || "Error"}`);
+            return data.candidates[0].content.parts[0].text;
+        }
+
+        function addUI(text, role) {
+            const div = document.createElement('div');
+            div.className = `flex gap-4 ${role === 'user' ? 'flex-row-reverse' : ''}`;
+            div.innerHTML = `
+                <div class="w-10 h-10 rounded-xl ${role === 'ai' ? 'bg-violet-600 shadow-[0_0_20px_rgba(139,92,246,0.4)]' : 'bg-zinc-800'} flex items-center justify-center shrink-0">
+                    <i class="fas ${role === 'ai' ? 'fa-bolt' : 'fa-user'} text-white text-xs"></i>
+                </div>
+                <div class="max-w-[80%] ${role === 'user' ? 'user-bubble text-white' : 'bg-zinc-900 border border-white/5 text-zinc-300'} px-5 py-3 rounded-2xl text-sm prose prose-invert">
+                    ${marked.parse(text)}
+                </div>
+            `;
+            chatContainer.appendChild(div);
+            chatContainer.scrollTo({ top: chatContainer.scrollHeight, behavior: 'smooth' });
+        }
+
+        function addLoading() {
+            const id = 'load-' + Date.now();
+            const div = document.createElement('div');
+            div.id = id;
+            div.className = "flex gap-4 items-center";
+            div.innerHTML = `<div class="w-10 h-10 rounded-xl bg-violet-600 flex items-center justify-center animate-pulse"><i class="fas fa-brain text-white"></i></div>
+                             <div class="flex gap-1"><div class="typing-dot"></div><div class="typing-dot"></div><div class="typing-dot"></div></div>`;
+            chatContainer.appendChild(div);
+            return id;
+        }
+
+        function removeLoading(id) { document.getElementById(id)?.remove(); }
+        userInput.addEventListener('keypress', e => { if(e.key === 'Enter') sendMessage(); });
+    </script>
+</body>
+</html>
